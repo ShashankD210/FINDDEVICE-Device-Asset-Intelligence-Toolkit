@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Device & asset intelligence</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background:#10161C; }
+  button { font-family: inherit; }
+  input, select { font-family: inherit; outline: none; }
+  input:focus, select:focus { border-color:#3ED9B8 !important; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: #2A3540; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div style="--bg-deep:#10161C; --panel:#171F27; --panel-2:#1D2731; --line:#2A3540; --text-1:#E8EDF1; --text-2:#8B96A2; --text-3:#5B6672; --signal:#3ED9B8; --signal-dim:#1E4B42; --alert:#F2A93B; --alert-dim:#4A3A16; --critical:#E0625A; --critical-dim:#4A2420; font-family: -apple-system, 'Segoe UI', 'IBM Plex Sans', sans-serif; background: var(--bg-deep); color: var(--text-1); min-height:100vh; padding: 1.5rem; max-width: 760px; margin: 0 auto;">
+
+  <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:1.25rem;">
+    <div>
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-3); margin-bottom:2px;">IT ops toolkit</div>
+      <h1 style="font-size:20px; font-weight:500; margin:0;">Device & asset intelligence</h1>
+    </div>
+    <div style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-2);">
+      <span id="clock-dot" style="width:6px; height:6px; border-radius:50%; background:var(--signal); display:inline-block;"></span>
+      <span id="clock">--:--:--</span>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:2px; background:var(--panel); border-radius:8px; padding:3px; margin-bottom:1.25rem;">
+    <button id="tab-scan" type="button" data-tab="scan" style="flex:1; background:var(--panel-2); color:var(--text-1); border:none; border-radius:6px; padding:9px; font-size:13px; font-weight:500; cursor:pointer; -webkit-user-select:none; user-select:none;">Device scan</button>
+    <button id="tab-inv" type="button" data-tab="inv" style="flex:1; background:transparent; color:var(--text-2); border:none; border-radius:6px; padding:9px; font-size:13px; font-weight:500; cursor:pointer; -webkit-user-select:none; user-select:none;">Asset inventory</button>
+    <button id="tab-osint" type="button" data-tab="osint" style="flex:1; background:transparent; color:var(--text-2); border:none; border-radius:6px; padding:9px; font-size:13px; font-weight:500; cursor:pointer; -webkit-user-select:none; user-select:none;">Recon tools</button>
+  </div>
+
+  <div id="panel-scan">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:10px;">
+      <span style="font-size:12px; color:var(--text-2);">Reads only this device. The IP lookup is the one call that leaves your machine, sent directly to a public API.</span>
+      <button id="btn-scan" type="button" style="background:var(--signal-dim); color:var(--signal); border:none; border-radius:6px; padding:8px 14px; font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap; -webkit-user-select:none; user-select:none;">Re-scan</button>
+    </div>
+
+    <div id="metric-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px;"></div>
+
+    <div style="background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px;">
+      <div style="font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-3); margin-bottom:8px;">Raw readout</div>
+      <pre id="log" style="margin:0; font-family:ui-monospace,'SFMono-Regular','IBM Plex Mono',Menlo,monospace; font-size:12px; line-height:1.7; color:var(--signal); white-space:pre-wrap; word-break:break-all;">initializing…</pre>
+    </div>
+  </div>
+
+  <div id="panel-inv" style="display:none;">
+    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-bottom:14px;">
+      <div style="background:var(--panel); border-radius:8px; padding:12px;">
+        <div style="font-size:11px; color:var(--text-3); margin-bottom:4px;">Total devices</div>
+        <div id="stat-total" style="font-size:22px; font-weight:500;">0</div>
+      </div>
+      <div style="background:var(--panel); border-radius:8px; padding:12px;">
+        <div style="font-size:11px; color:var(--text-3); margin-bottom:4px;">Laptops</div>
+        <div id="stat-laptop" style="font-size:22px; font-weight:500;">0</div>
+      </div>
+      <div style="background:var(--panel); border-radius:8px; padding:12px;">
+        <div style="font-size:11px; color:var(--alert); margin-bottom:4px;">Warranty ≤ 60 days</div>
+        <div id="stat-warranty" style="font-size:22px; font-weight:500; color:var(--alert);">0</div>
+      </div>
+    </div>
+
+    <div style="background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:14px;">
+      <div style="font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-3); margin-bottom:10px;">Add device</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+        <select id="f-type" style="background:var(--panel-2); color:var(--text-1); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:13px;">
+          <option value="Laptop">Laptop</option>
+          <option value="Mobile">Mobile</option>
+          <option value="Tablet">Tablet</option>
+        </select>
+        <input id="f-model" placeholder="Make and model" style="background:var(--panel-2); color:var(--text-1); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:13px;">
+        <input id="f-serial" placeholder="Serial / IMEI" style="background:var(--panel-2); color:var(--text-1); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:13px;">
+        <input id="f-owner" placeholder="Assigned to" style="background:var(--panel-2); color:var(--text-1); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:13px;">
+        <input id="f-dept" placeholder="Department" style="background:var(--panel-2); color:var(--text-1); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:13px;">
+        <input id="f-warranty" type="date" style="background:var(--panel-2); color:var(--text-1); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:13px;">
+      </div>
+      <button id="btn-add-asset" type="button" style="background:var(--signal-dim); color:var(--signal); border:none; border-radius:6px; padding:9px 16px; font-size:13px; font-weight:500; cursor:pointer; width:100%; -webkit-user-select:none; user-select:none;">Add to inventory</button>
+    </div>
+
+    <div id="asset-list"></div>
+  </div>
+
+  <div id="panel-osint" style="display:none; font-size:13px; line-height:1.75; color:var(--text-2);">
+    <div style="font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-3); margin-bottom:8px;">Reference only — no lookups performed here</div>
+    <p style="color:var(--text-1); margin:0 0 10px;">Widely used, named open-source projects for authorized recon (pentests with permission, your own attack-surface review, journalism with consent). None of them run from this app.</p>
+    <div id="osint-list"></div>
+  </div>
+
+</div>
+
+<script>
+  function showTab(name){
+    document.getElementById('panel-scan').style.display = name==='scan' ? 'block':'none';
+    document.getElementById('panel-inv').style.display = name==='inv' ? 'block':'none';
+    document.getElementById('panel-osint').style.display = name==='osint' ? 'block':'none';
+    ['scan','inv','osint'].forEach(function(t){
+      var btn = document.getElementById('tab-'+t);
+      btn.style.background = t===name ? 'var(--panel-2)' : 'transparent';
+      btn.style.color = t===name ? 'var(--text-1)' : 'var(--text-2)';
+    });
+  }
+
+  document.getElementById('tab-scan').addEventListener('click', function(){ showTab('scan'); });
+  document.getElementById('tab-inv').addEventListener('click', function(){ showTab('inv'); });
+  document.getElementById('tab-osint').addEventListener('click', function(){ showTab('osint'); });
+  document.getElementById('btn-scan').addEventListener('click', runScan);
+  document.getElementById('btn-add-asset').addEventListener('click', addAsset);
+
+  function tick(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString(); }
+  setInterval(tick, 1000); tick();
+
+  function metricCard(label, value){
+    return '<div style="background:var(--panel); border-radius:8px; padding:12px;">'
+      + '<div style="font-size:11px; color:var(--text-3); margin-bottom:4px;">'+label+'</div>'
+      + '<div style="font-size:14px; font-weight:500; font-family:ui-monospace,monospace; word-break:break-word;">'+value+'</div></div>';
+  }
+
+  function parseUA(ua){
+    var browser='Unknown', os='Unknown';
+    if(/Edg\//.test(ua)) browser='Edge';
+    else if(/Chrome\//.test(ua) && !/Chromium/.test(ua)) browser='Chrome';
+    else if(/Firefox\//.test(ua)) browser='Firefox';
+    else if(/Safari\//.test(ua) && !/Chrome/.test(ua)) browser='Safari';
+    if(/Windows NT/.test(ua)) os='Windows';
+    else if(/Mac OS X/.test(ua)) os='macOS';
+    else if(/Android/.test(ua)) os='Android';
+    else if(/iPhone|iPad|iOS/.test(ua)) os='iOS';
+    else if(/Linux/.test(ua)) os='Linux';
+    return {browser:browser, os:os};
+  }
+
+  async function runScan(){
+    var lines = [];
+    var grid = document.getElementById('metric-grid');
+    grid.innerHTML = '';
+    var ua = navigator.userAgent;
+    var parsed = parseUA(ua);
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+
+    var items = [
+      ['Operating system', parsed.os],
+      ['Browser / shell', parsed.browser],
+      ['Screen', screen.width+' x '+screen.height+' @ '+ (window.devicePixelRatio||1) +'x'],
+      ['Viewport', window.innerWidth+' x '+window.innerHeight],
+      ['CPU cores', navigator.hardwareConcurrency || 'n/a'],
+      ['Device memory', (navigator.deviceMemory ? navigator.deviceMemory+' GB' : 'n/a')],
+      ['Touch support', (navigator.maxTouchPoints>0 ? 'Yes' : 'No')],
+      ['Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone],
+      ['Language', navigator.language],
+      ['Connection', conn ? (conn.effectiveType || 'n/a') : 'n/a']
+    ];
+    items.forEach(function(i){ grid.innerHTML += metricCard(i[0], i[1]); });
+
+    lines.push('> user-agent  : '+ua);
+    lines.push('> platform    : '+(navigator.platform||'n/a'));
+    lines.push('> languages   : '+(navigator.languages||[]).join(', '));
+    lines.push('> color depth : '+screen.colorDepth+'-bit');
+
+    try{
+      var canvas = document.createElement('canvas');
+      var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      if(gl){
+        var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        if(dbg){ lines.push('> gpu renderer: '+gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)); }
+      }
+    }catch(e){ lines.push('> gpu renderer: unavailable'); }
+
+    document.getElementById('log').textContent = lines.join('\n') + '\n> looking up public IP…';
+
+    try{
+      var res = await fetch('https://ipapi.co/json/');
+      if(!res.ok){ throw new Error('HTTP '+res.status); }
+      var data = await res.json();
+      lines.push('> public ip   : '+(data.ip||'n/a'));
+      lines.push('> ip location : '+[data.city, data.region, data.country_name].filter(Boolean).join(', '));
+      lines.push('> isp / org   : '+(data.org||'n/a'));
+    }catch(e){
+      lines.push('> public ip   : lookup unavailable ('+e.message+')');
+    }
+    document.getElementById('log').textContent = lines.join('\n');
+  }
+
+  function loadAssets(){
+    try{ return JSON.parse(localStorage.getItem('assets') || '[]'); }catch(e){ return []; }
+  }
+  function saveAssets(list){
+    try{ localStorage.setItem('assets', JSON.stringify(list)); }
+    catch(e){ document.getElementById('log').textContent += '\n> error: failed to save inventory (storage full?)'; }
+  }
+
+  function daysUntil(dateStr){
+    if(!dateStr) return null;
+    var days = (new Date(dateStr) - new Date()) / 86400000;
+    return isNaN(days) ? null : Math.round(days);
+  }
+
+  function esc(s){ return (s||'').replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  function renderAssets(){
+    var list = loadAssets();
+    var wrap = document.getElementById('asset-list');
+    document.getElementById('stat-total').textContent = list.length;
+    document.getElementById('stat-laptop').textContent = list.filter(function(a){return a.type==='Laptop';}).length;
+    document.getElementById('stat-warranty').textContent = list.filter(function(a){
+      var d = daysUntil(a.warranty); return d!==null && d>=0 && d<=60;
+    }).length;
+
+    if(list.length===0){
+      wrap.innerHTML = '<div style="text-align:center; color:var(--text-3); font-size:13px; padding:24px 0;">No devices yet. Add one above.</div>';
+      return;
+    }
+    wrap.innerHTML = list.map(function(a, idx){
+      var d = daysUntil(a.warranty);
+      var warrantyColor = (d!==null && d<=60) ? 'var(--alert)' : 'var(--text-2)';
+      var warrantyText = a.warranty ? (d<0 ? 'expired' : d+' days left') : 'not set';
+      return '<div style="display:flex; align-items:center; justify-content:space-between; background:var(--panel); border-radius:8px; padding:12px 14px; margin-bottom:8px;">'
+        + '<div>'
+        + '<div style="font-weight:500; font-size:14px;">'+esc(a.model||'Unnamed device')+' <span style="color:var(--text-3); font-weight:400; font-size:12px;">('+esc(a.type)+')</span></div>'
+        + '<div style="font-size:12px; color:var(--text-2); font-family:ui-monospace,monospace; margin-top:2px;">'+esc(a.serial||'no serial')+'</div>'
+        + '<div style="font-size:12px; color:var(--text-2); margin-top:2px;">'+esc(a.owner||'unassigned')+(a.dept ? ' · '+esc(a.dept):'')+'</div>'
+        + '</div>'
+        + '<div style="text-align:right;">'
+        + '<div style="font-size:12px; color:'+warrantyColor+'; margin-bottom:6px;">'+warrantyText+'</div>'
+        + '<button type="button" onclick="removeAsset('+idx+')" style="background:var(--critical-dim); color:var(--critical); border:none; border-radius:6px; padding:6px 10px; font-size:12px; cursor:pointer; -webkit-user-select:none; user-select:none;">Remove</button>'
+        + '</div></div>';
+    }).join('');
+  }
+
+  function addAsset(){
+    var model = document.getElementById('f-model').value.trim();
+    if(!model){ document.getElementById('f-model').focus(); return; }
+    var list = loadAssets();
+    list.push({
+      type: document.getElementById('f-type').value,
+      model: model,
+      serial: document.getElementById('f-serial').value.trim(),
+      owner: document.getElementById('f-owner').value.trim(),
+      dept: document.getElementById('f-dept').value.trim(),
+      warranty: document.getElementById('f-warranty').value
+    });
+    saveAssets(list);
+    ['f-model','f-serial','f-owner','f-dept','f-warranty'].forEach(function(id){ document.getElementById(id).value=''; });
+    renderAssets();
+  }
+
+  function removeAsset(idx){
+    var list = loadAssets();
+    list.splice(idx,1);
+    saveAssets(list);
+    renderAssets();
+  }
+
+  var osintTools = [
+    ['theHarvester', 'Gathers emails, subdomains, hosts and names from public sources for a domain during recon.'],
+    ['SpiderFoot', 'Automates OSINT collection across 200+ data sources; has a free open-source edition.'],
+    ['Recon-ng', 'Modular web recon framework, similar workflow to Metasploit, built for authorized engagements.'],
+    ['Maltego CE', 'Link-analysis tool that visualizes relationships between domains, infrastructure and entities.'],
+    ['Sherlock', 'Checks whether a given username exists across many social platforms, for account discovery on infrastructure you are authorized to review.'],
+    ['OSINT Framework', 'A curated index site (not a tool itself) linking out to categorized OSINT resources.'],
+    ['Shodan', 'Search engine for internet-connected devices, useful for exposure and attack-surface reviews of your own assets.']
+  ];
+  document.getElementById('osint-list').innerHTML = osintTools.map(function(t){
+    return '<div style="border-left:2px solid var(--line); padding-left:10px; margin-bottom:10px;">'
+      + '<div style="color:var(--text-1); font-weight:500; font-size:13px;">'+esc(t[0])+'</div>'
+      + '<div style="font-size:12px;">'+esc(t[1])+'</div></div>';
+  }).join('');
+
+  runScan();
+  renderAssets();
+</script>
+
+</body>
+</html>
